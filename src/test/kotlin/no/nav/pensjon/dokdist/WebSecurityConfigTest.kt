@@ -1,68 +1,66 @@
 package no.nav.pensjon.dokdist
 
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.ObjectAssert
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.boot.http.client.HttpRedirects
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
-import org.springframework.boot.resttestclient.getForEntity
-import org.springframework.boot.resttestclient.getForObject
-import org.springframework.boot.resttestclient.postForEntity
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpStatus
-import org.springframework.http.ResponseEntity
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.servlet.client.RestTestClient
+import org.springframework.test.web.servlet.client.expectBody
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
 @ActiveProfiles("test")
 class WebSecurityConfigTest(
     @param:LocalServerPort private val port: Int,
-    @param:Autowired private var restTemplate: TestRestTemplate,
 ) {
     private val baseUrl = "http://localhost:$port"
-    private val authRedirectUrl = "$baseUrl/oauth2/authorization/azure"
+    private val authRedirectUrl = "/oauth2/authorization/azure"
 
-    init {
-        restTemplate = restTemplate.withRedirects(HttpRedirects.DONT_FOLLOW)
-    }
+    private val client = RestTestClient
+        .bindToServer(
+            ClientHttpRequestFactoryBuilder.detect()
+                .build(HttpClientSettings.defaults().withRedirects(HttpRedirects.DONT_FOLLOW))
+        )
+        .baseUrl(baseUrl)
+        .build()
 
     @Test
     fun nonProtectedResponds() {
-        assertThat(restTemplate.getForObject<String>("$baseUrl/api/internal/isAlive")).contains("alive")
-        assertThat(restTemplate.getForObject<String>("$baseUrl/api/internal/isReady")).contains("ready")
+        client.get().uri("/api/internal/isAlive").exchange()
+            .expectBody<String>().value { assertThat(it).contains("alive") }
+        client.get().uri("/api/internal/isReady").exchange()
+            .expectBody<String>().value { assertThat(it).contains("ready") }
     }
 
     @Test
     fun indexIsSecured() {
-        assertThat(restTemplate.getForEntity<String>("$baseUrl/index.html")).isSecured()
+        client.get().uri("/index.html").exchange().isSecured()
     }
 
     @Test
     fun journalpostIsSecured() {
-        assertThat(restTemplate.getForEntity<String>("$baseUrl/journalpost/12345")).isSecured()
+        client.get().uri("/journalpost/12345").exchange().isSecured()
     }
 
     @Test
     fun journalpostInfoIsSecured() {
-        assertThat(restTemplate.getForEntity<String>("$baseUrl/api/journalpost/12345")).isSecured()
+        client.get().uri("/api/journalpost/12345").exchange().isSecured()
     }
 
     @Test
     fun distribuerJournalpostIsSecured() {
-        assertThat(
-            restTemplate.postForEntity<String>(
-                "$baseUrl/api/journalpost/12314/send",
-                DistribuerRequest("FS", null)
-            )
-        ).isSecured()
+        client.post().uri("/api/journalpost/12314/send")
+            .body(DistribuerRequest("FS", null))
+            .exchange()
+            .isSecured()
     }
 
-    private fun <T : Any> ObjectAssert<ResponseEntity<T>>.isSecured(): ObjectAssert<ResponseEntity<T>> =
-        matches({ it.statusCode == HttpStatus.FOUND }, "statusCode shoud be Found (302)")
-            .matches({ it.headers[HttpHeaders.LOCATION]?.firstOrNull() == authRedirectUrl }, "Location header should be $authRedirectUrl")
+    private fun RestTestClient.ResponseSpec.isSecured() {
+        expectStatus().isFound
+        expectHeader().valueEquals(HttpHeaders.LOCATION, authRedirectUrl)
+    }
 }

@@ -6,32 +6,28 @@ import no.nav.pensjon.dokdist.brevmetadata.BrevmetadataService
 import no.nav.pensjon.dokdist.dokarkiv.DokarkivService
 import no.nav.pensjon.dokdist.dokdistfordeling.DistribuerJournalpostService
 import no.nav.pensjon.dokdist.saf.SafService
-import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
-import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.core.annotation.Order
-import org.springframework.http.HttpStatus
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.servlet.client.RestTestClient
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = ["spring.main.allow-bean-definition-overriding=true"],
 )
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 @Import(FeilmeldingIResponsTest.PermitAllSecurityConfig::class)
 class FeilmeldingIResponsTest(
-    @param:LocalServerPort private val port: Int,
-    @param:Autowired private val restTemplate: TestRestTemplate,
+    @param:Autowired private val client: RestTestClient,
 ) {
     @MockkBean
     private lateinit var saf: SafService
@@ -61,9 +57,8 @@ class FeilmeldingIResponsTest(
     fun `feilrespons inneholder message fra exception`() {
         every { saf.fetchJournal("999") } returns null
 
-        val response = restTemplate.getForEntity("http://localhost:$port/api/journalpost/999", String::class.java)
-
-        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        assertThat(response.body).contains("\"message\":\"Journalpost finnes ikke: 999\"")
+        client.get().uri("/api/journalpost/999").exchange()
+            .expectStatus().isNotFound
+            .expectBody().jsonPath("$.message").isEqualTo("Journalpost finnes ikke: 999")
     }
 }
