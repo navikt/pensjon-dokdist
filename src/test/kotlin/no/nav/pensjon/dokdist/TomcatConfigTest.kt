@@ -18,6 +18,6 @@ class TomcatConfigTest {
     @Test
     fun `connector har okt maxLocaleCount`() {
         val connector = (context.webServer as TomcatWebServer).tomcat.connector
-        assertEquals(TomcatConfig.MAX_LOCALE_COUNT, connector.maxLocaleCount)
+        assertEquals(500, connector.maxLocaleCount)
     }
 }
