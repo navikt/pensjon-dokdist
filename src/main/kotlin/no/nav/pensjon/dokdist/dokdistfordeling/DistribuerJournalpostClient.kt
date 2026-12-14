@@ -8,7 +8,6 @@ import org.springframework.boot.restclient.RestTemplateBuilder
 import org.springframework.http.*
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
-import org.springframework.web.client.RestClientException
 import org.springframework.web.client.exchange
 import java.time.Duration
 
@@ -79,7 +78,7 @@ class DistribuerJournalpostClient(
             }
         } catch (e: HttpServerErrorException) {
             throw DokDistException("Kunne ikke distribuere journalpost $journalpostId (5xx): ${e.responseBodyAsString}", e)
-        } catch (e: RestClientException) {
+        } catch (e: Exception) {
             throw DokDistException("Kunne ikke distribuere journalpost $journalpostId: ${e.message}", e)
         }
 
