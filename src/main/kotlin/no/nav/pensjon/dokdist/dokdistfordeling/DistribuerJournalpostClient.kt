@@ -34,22 +34,21 @@ class DistribuerJournalpostClient(
     private val backoff: List<Duration> = DEFAULT_DISTRIBUER_BACKOFF,
 ) : AzureAdOBOApiBinding(accessToken, restTemplateBuilder), DistribuerJournalpostService {
 
-    override fun distribuer(journalpostId: String, distribusjonstype: Distribusjonstype): DistribueringInternalResponse {
-        backoff.forEachIndexed { index, delay ->
+    override fun distribuer(journalpostId: String, distribusjonstype: Distribusjonstype): DistribueringInternalResponse =
+        (0..backoff.size).firstNotNullOf { index ->
             try {
-                return forsoekDistribuer(journalpostId, distribusjonstype)
+                forsoekDistribuer(journalpostId, distribusjonstype)
             } catch (e: DokDistException) {
+                val delay = backoff.getOrNull(index)
+                if (delay == null) {
+                    logger.error(e.message, e)
+                    throw e
+                }
                 logger.warn("Distribusjon av journalpost $journalpostId feilet (forsøk ${index + 1}), prøver igjen om ${delay.toMillis()} ms: ${e.message}", e)
+                Thread.sleep(delay.toMillis())
+                null
             }
-            Thread.sleep(delay.toMillis())
         }
-        try {
-            return forsoekDistribuer(journalpostId, distribusjonstype)
-        } catch (e: DokDistException) {
-            logger.error(e.message, e)
-            throw e
-        }
-    }
 
     private fun forsoekDistribuer(journalpostId: String, distribusjonstype: Distribusjonstype): DistribueringInternalResponse {
         val response = try {
