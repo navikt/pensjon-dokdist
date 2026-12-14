@@ -83,7 +83,7 @@ class SafClient(
 
             throw SafException("Hent journalpost feilet: $journalpostId")
         } else if (response.data.journalpost == null) {
-            logger.warn("Journalpost mangler i svar fra SAF, men fikk ikke notFound som forventet.")
+            logger.error("Journalpost mangler i svar fra SAF, men fikk ikke notFound som forventet.")
             null
         } else {
             response.data.journalpost
