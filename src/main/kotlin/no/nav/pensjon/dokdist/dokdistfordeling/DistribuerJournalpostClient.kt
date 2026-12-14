@@ -40,7 +40,7 @@ class DistribuerJournalpostClient(
             } catch (e: DokDistException) {
                 val delay = backoff.getOrNull(index)
                 if (delay == null) {
-                    logger.error(e.message, e)
+                    logger.error("Distribusjon av journalpost $journalpostId feilet: ${e.message}", e)
                     throw e
                 }
                 logger.warn("Distribusjon av journalpost $journalpostId feilet (forsøk ${index + 1}), prøver igjen om ${delay.toMillis()} ms: ${e.message}", e)
